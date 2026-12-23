@@ -17,7 +17,19 @@ or redact.
   redaction that is written into the pixels when you save.
 - The background process has no window or renderer; it just waits for the key.
 
-## Build and install
+## Install
+
+Download `Snapz-<version>-Setup.exe` from the
+[latest release](https://github.com/anplusdre/snapz/releases/latest) and run it. It needs admin rights and
+64-bit Windows 10 or later. It installs to `Program Files\Snapz`, starts Snapz and
+registers a scheduled task named `Snapz` that starts it at every logon. The task runs
+elevated, so that PrtSc also works while an admin window has focus.
+
+The installer isn't code signed, so Windows SmartScreen may warn about it.
+
+Uninstall it from Windows Settings, under installed apps. Your snips are kept.
+
+## Build
 
 You need Windows and [Rust](https://rustup.rs) with the MSVC toolchain.
 
@@ -30,30 +42,18 @@ cargo build --release
 To try it without installing, run `target\release\snapz.exe`. It starts the PrtSc
 watcher and shows the latest snip. `target\release\snapz.exe --stop` stops the watcher.
 
-To install, run this from an **elevated** PowerShell:
+To build the installer, get [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`), then run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-This copies the exe to `%LOCALAPPDATA%\Programs\Snapz`, adds a Start menu entry,
-and registers a scheduled task named `Snapz` that starts it at logon.
+The result is `target\installer\Snapz-<version>-Setup.exe`.
 
-The task runs **elevated**, so that PrtSc also works while an admin window has
-focus. The exe is in a folder your user account can write to, so any program
-running as you could replace it and gain admin rights at the next logon. If that
-matters to you, run `snapz.exe` without installing it.
-
-### Uninstall
-
-From an elevated PowerShell:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\Snapz\snapz.exe" --stop
-Unregister-ScheduledTask Snapz -Confirm:$false
-```
-
-Then delete `%LOCALAPPDATA%\Programs\Snapz` and the Snapz Start menu entry.
+`install.ps1` is an older script for development installs. It runs the elevated task from
+`%LOCALAPPDATA%\Programs\Snapz`, which any program running as you can write to, so
+prefer the installer ([#2](https://github.com/anplusdre/snapz/issues/2)).
 
 ## Keys
 
@@ -71,9 +71,8 @@ Then delete `%LOCALAPPDATA%\Programs\Snapz` and the Snapz Start menu entry.
 | Viewer | Ctrl+Z | Undo the last shape |
 | Viewer | Ctrl+S / Ctrl+Shift+S | Save (overwrites) / save as a copy |
 
-**Redacting something?** Ctrl+C and the copy button copy the original image, without
-your annotations or redactions, even after you save. Saving itself puts the edited
-image on the clipboard, so paste right after saving, or use the saved file.
+Copying in the viewer includes your annotations and redactions. While you have unsaved
+edits only the image is copied, not the path, because the file doesn't have them yet.
 
 ## License
 
