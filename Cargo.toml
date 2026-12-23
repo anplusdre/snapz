@@ -2,9 +2,12 @@
 name = "snapz"
 version = "0.1.0"
 edition = "2021"
+description = "PrtSc screen snipping for Windows"
+license = "MIT"
+repository = "https://github.com/anplusdre/snapz"
 
 [dependencies]
-grail = { path = "../rui", features = ["gl"] }
+grail = { path = "vendor/grail", features = ["gl"] }
 png = "0.17"
 
 [target.'cfg(windows)'.dependencies]

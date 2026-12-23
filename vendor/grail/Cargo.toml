@@ -1,0 +1,27 @@
+[package]
+name = "grail"
+version = "0.1.0"
+edition = "2021"
+description = "grail: a standalone, pure Rust immediate mode UI library"
+license = "MIT"
+
+[dependencies]
+arboard = { version = "3", default-features = false, optional = true }
+softbuffer = { version = "0.4", optional = true }
+winit = { version = "0.30", optional = true }
+glow = { version = "0.16", optional = true }
+glutin = { version = "0.32", optional = true }
+glutin-winit = { version = "0.5", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+# The window layer (grail::run). Turn it off for the core only: default-features = false.
+default = ["app"]
+# Optional Arabic-script shaping and bidi paragraphs (off by default).
+text-shaping = []
+# OpenGL 3.3 / ES 3.0 renderer . RendererKind::Auto prefers it.
+gl = ["app", "dep:glow", "dep:glutin", "dep:glutin-winit"]
+app = ["dep:winit", "dep:softbuffer", "dep:arboard", "dep:windows-sys"]
+
