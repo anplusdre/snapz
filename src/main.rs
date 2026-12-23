@@ -86,12 +86,21 @@ fn copy_path(path: &Path) -> PathBuf {
     out
 }
 
+/// What Copy puts on the clipboard: the image with its annotations, and the quoted path. No path
+/// while there are unsaved edits: the file still shows what a redaction hides.
+fn copy_content(img: &Image, shapes: &[annotate::Shape], dirty: bool, path: &Path) -> (Image, Option<String>) {
+    (annotate::burn(img, shapes), (!dirty).then(|| format!("\"{}\"", path.display())))
+}
+
 impl App {
     /// Copies the image together with the file's path (quoted like Explorer's "Copy as path"):
     /// image-aware places paste the picture, text-only ones such as a terminal paste the path.
+    /// In the viewer the picture includes the annotations, so a redaction never leaks.
     fn copy(&mut self) {
         if let Some(s) = &self.last {
-            if capture::copy_image(&s.img, Some(&format!("\"{}\"", s.path.display()))) {
+            let (shapes, dirty) = self.viewer.as_ref().map_or((&[][..], false), |v| (v.shapes(), v.is_dirty()));
+            let (img, text) = copy_content(&s.img, shapes, dirty, &s.path);
+            if capture::copy_image(&img, text.as_deref()) {
                 self.copied_at = Some(Instant::now());
             }
         }
@@ -608,5 +617,27 @@ fn main() {
             }
             widget(App { file: newest_snip(), ..Default::default() });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_never_leaks_what_is_redacted() {
+        let img = Image { w: 4, h: 4, rgba: vec![255; 4 * 4 * 4] };
+        let redaction = annotate::Shape { tool: Tool::Redact, a: (0.0, 0.0), b: (4.0, 4.0), color: [0; 3] };
+        let path = Path::new("a.png");
+
+        let (out, text) = copy_content(&img, &[redaction], true, path);
+        assert!(out.rgba.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+        assert_eq!(text, None); // the file isn't redacted yet
+
+        let (out, text) = copy_content(&img, &[redaction], false, path);
+        assert!(out.rgba.chunks_exact(4).all(|p| p == [0, 0, 0, 255]));
+        assert_eq!(text.as_deref(), Some("\"a.png\""));
+
+        assert_eq!(copy_content(&img, &[], false, path).0.rgba, img.rgba);
     }
 }
