@@ -7,7 +7,11 @@ $dir = Join-Path $env:LOCALAPPDATA 'Programs\Snapz'
 $exe = Join-Path $dir 'snapz.exe'
 $built = Join-Path $PSScriptRoot 'target\release\snapz.exe'
 
-Get-Process snapz -ErrorAction SilentlyContinue | Stop-Process -Force
+$old = Get-Process snapz -ErrorAction SilentlyContinue
+if ($old) {
+    $old | Stop-Process -Force
+    $old | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue # the exe stays locked until it has exited
+}
 New-Item -ItemType Directory -Force $dir | Out-Null
 if (Test-Path $built) { Copy-Item $built $exe -Force }
 

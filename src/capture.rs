@@ -479,8 +479,9 @@ pub fn save_png(img: &Image, path: &Path) -> Result<(), String> {
     wr.write_image_data(&img.rgba).map_err(|e| e.to_string())
 }
 
-/// Puts the image on the clipboard as a device-independent bitmap.
-pub fn copy_image(img: &Image) -> bool {
+/// Puts the image on the clipboard as a device-independent bitmap, with `text` alongside it
+/// for places that only take text (a terminal gets the path, a browser or Paint the picture).
+pub fn copy_image(img: &Image, text: Option<&str>) -> bool {
     const CF_DIB: u32 = 8;
     unsafe {
         let header = BITMAPINFOHEADER {
@@ -519,11 +520,34 @@ pub fn copy_image(img: &Image) -> bool {
         }
         EmptyClipboard();
         let ok = !SetClipboardData(CF_DIB, mem).is_null();
-        CloseClipboard();
         if !ok {
             GlobalFree(mem);
         }
+        if let Some(text) = text {
+            set_text(text);
+        }
+        CloseClipboard();
         ok
+    }
+}
+
+/// Adds text to the already open clipboard.
+unsafe fn set_text(text: &str) {
+    const CF_UNICODETEXT: u32 = 13;
+    let w = wide(text);
+    let mem = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2);
+    if mem.is_null() {
+        return;
+    }
+    let dst = GlobalLock(mem) as *mut u16;
+    if dst.is_null() {
+        GlobalFree(mem);
+        return;
+    }
+    std::ptr::copy_nonoverlapping(w.as_ptr(), dst, w.len());
+    GlobalUnlock(mem);
+    if SetClipboardData(CF_UNICODETEXT, mem).is_null() {
+        GlobalFree(mem);
     }
 }
 

@@ -87,12 +87,13 @@ fn copy_path(path: &Path) -> PathBuf {
 }
 
 impl App {
-    /// Copies the file's path, quoted like Explorer's "Copy as path" (the image itself was
-    /// already copied when the snip was taken).
-    fn copy(&mut self, ui: &mut Ctx) {
+    /// Copies the image together with the file's path (quoted like Explorer's "Copy as path"):
+    /// image-aware places paste the picture, text-only ones such as a terminal paste the path.
+    fn copy(&mut self) {
         if let Some(s) = &self.last {
-            ui.set_clipboard_text(&format!("\"{}\"", s.path.display()));
-            self.copied_at = Some(Instant::now());
+            if capture::copy_image(&s.img, Some(&format!("\"{}\"", s.path.display()))) {
+                self.copied_at = Some(Instant::now());
+            }
         }
     }
 
@@ -111,7 +112,7 @@ impl App {
             ui.toast("Couldn't save the snip", ToastOpts { description: Some(&e), tone: Tone::Danger, ..Default::default() });
             return false;
         }
-        capture::copy_image(&out);
+        capture::copy_image(&out, None);
         v.mark_saved();
         s.path = target;
         self.saved = Some((Instant::now(), if mode == SaveMode::Copy { "Saved as a copy" } else { "Saved" }));
@@ -231,7 +232,7 @@ fn details(ui: &mut Ctx, app: &mut App) {
     });
 }
 
-/// Copy as path, (viewer: open in the default app), show in folder, delete, new snip.
+/// Copy image and path, (viewer: open in the default app), show in folder, delete, new snip.
 fn actions(ui: &mut Ctx, app: &mut App) {
     let Some(s) = &app.last else { return };
     let path = s.path.clone();
@@ -244,8 +245,8 @@ fn actions(ui: &mut Ctx, app: &mut App) {
     ui.row(Boxed { gap: 2.0, align: Align::Center, ..Default::default() }, |ui| {
         let copy_icon = if copied { icons::CHECK } else { icons::COPY };
         let copy_color = if copied { Color::SUCCESS } else { Color::default() };
-        if ui.icon_button(copy_icon, ButtonOpts { color: copy_color, shortcut: Some("Ctrl C"), ..small(if copied { "Copied" } else { "Copy as path" }) }) {
-            app.copy(ui);
+        if ui.icon_button(copy_icon, ButtonOpts { color: copy_color, shortcut: Some("Ctrl C"), ..small(if copied { "Copied" } else { "Copy image and path" }) }) {
+            app.copy();
         }
         if in_viewer && ui.icon_button(icons::EXTERNAL_LINK, small("Open in the default app")) {
             open_url(&path.to_string_lossy());
@@ -521,7 +522,7 @@ fn frame(ui: &mut Ctx, app: &mut App) {
         }
     }
     if ui.shortcut(MOD_CTRL, Key::C) {
-        app.copy(ui);
+        app.copy();
     }
     // In the viewer, closing (X, Alt+F4, Esc) first asks about unsaved edits.
     app::set_close_guard(app.viewer.is_some());

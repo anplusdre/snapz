@@ -171,7 +171,7 @@ unsafe fn snip() {
     };
     match save(&img) {
         Ok(path) => {
-            let copied = capture::copy_image(&img);
+            let copied = capture::copy_image(&img, None);
             drop(img); // the widget reads the file; keep this process small
             show_widget(&path, copied);
         }
